@@ -18,9 +18,10 @@ export async function connectDB(): Promise<{ mode: 'mongodb' | 'local-store' }> 
 
   try {
     mongoose.set('strictQuery', true);
+    const timeoutMs = env.isProduction ? 10000 : 3500;
     await mongoose.connect(env.mongodbUri, {
-      serverSelectionTimeoutMS: 2500,
-      connectTimeoutMS: 2500,
+      serverSelectionTimeoutMS: timeoutMs,
+      connectTimeoutMS: timeoutMs,
     });
     usingMongo = true;
     console.log('[Database] Connected to MongoDB successfully');

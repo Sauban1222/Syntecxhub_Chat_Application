@@ -117,8 +117,8 @@ export function extractApiError(err: unknown, fallback = 'Request failed'): stri
     const isHtmlResponse =
       typeof rawData === 'string' &&
       (rawData.toLowerCase().includes('<!doctype') || rawData.toLowerCase().includes('<html'));
-    if (status === 405 || isHtmlResponse) {
-      return 'Backend API is not running on this static host (HTTP 405). Deploy the Node.js server or set VITE_API_URL to your backend URL.';
+    if (status === 405 || status === 404 || isHtmlResponse) {
+      return `Backend API endpoint not found on this host (HTTP ${status || 404}). Deploy the Node.js Express server and configure VITE_API_URL or Cloudflare BACKEND_URL.`;
     }
 
     if (!err.response && err.message === 'Network Error') {
