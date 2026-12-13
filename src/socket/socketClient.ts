@@ -1,9 +1,12 @@
 import { io, type Socket } from 'socket.io-client';
-import { getInMemoryAuthToken } from '../services/api';
+import { getInMemoryAuthToken, resolveApiOrigin } from '../services/api';
 
 function resolveSocketUrl(): string | undefined {
   const configured = (import.meta.env.VITE_SOCKET_URL || '').trim().replace(/\/$/, '');
-  if (!configured) return undefined;
+  if (!configured) {
+    const apiOrigin = resolveApiOrigin();
+    return apiOrigin || undefined;
+  }
 
   if (typeof window !== 'undefined') {
     try {

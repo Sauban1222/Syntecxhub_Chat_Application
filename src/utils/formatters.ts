@@ -1,3 +1,4 @@
+import { resolveApiOrigin } from '../services/api';
 import type { Conversation, PublicUser } from '../types/chat';
 
 export function formatMessageTime(iso: string): string {
@@ -105,4 +106,13 @@ export function isSafeUrl(url: string): boolean {
   } catch {
     return false;
   }
+}
+
+export function resolveMediaUrl(url: string): string {
+  if (!isSafeUrl(url)) return '';
+  if (url.startsWith('/api/uploads/')) {
+    const origin = resolveApiOrigin();
+    return origin ? `${origin}${url}` : url;
+  }
+  return url;
 }

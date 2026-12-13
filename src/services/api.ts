@@ -11,19 +11,47 @@ import type {
   SelfUser,
 } from '../types/chat';
 
-let inMemoryAuthToken: string | null = null;
+const SESSION_TOKEN_KEY = 'syntecx_session_token';
+
+function readStoredSessionToken(): string | null {
+  try {
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      return window.sessionStorage.getItem(SESSION_TOKEN_KEY);
+    }
+  } catch {
+    // ignore restricted storage contexts
+  }
+  return null;
+}
+
+function writeStoredSessionToken(token: string | null): void {
+  try {
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      if (token) {
+        window.sessionStorage.setItem(SESSION_TOKEN_KEY, token);
+      } else {
+        window.sessionStorage.removeItem(SESSION_TOKEN_KEY);
+      }
+    }
+  } catch {
+    // ignore restricted storage contexts
+  }
+}
+
+let inMemoryAuthToken: string | null = readStoredSessionToken();
 
 export function setInMemoryAuthToken(token: string | null): void {
   inMemoryAuthToken = token;
+  writeStoredSessionToken(token);
 }
 
 export function getInMemoryAuthToken(): string | null {
   return inMemoryAuthToken;
 }
 
-function resolveApiBaseUrl(): string {
+export function resolveApiOrigin(): string {
   const configured = (import.meta.env.VITE_API_URL || '').trim().replace(/\/$/, '');
-  if (!configured) return '/api';
+  if (!configured) return '';
 
   if (typeof window !== 'undefined') {
     try {
@@ -34,12 +62,27 @@ function resolveApiBaseUrl(): string {
         window.location.hostname === 'localhost' ||
         window.location.hostname === '127.0.0.1';
       if (isLocalTarget && (!isLocalPage || parsed.port !== window.location.port)) {
-        return '/api';
+        return '';
       }
+      return parsed.origin;
     } catch {
-      return '/api';
+      return '';
     }
   }
+
+  try {
+    return new URL(configured).origin;
+  } catch {
+    return '';
+  }
+}
+
+function resolveApiBaseUrl(): string {
+  const configured = (import.meta.env.VITE_API_URL || '').trim().replace(/\/$/, '');
+  if (!configured) return '/api';
+
+  const origin = resolveApiOrigin();
+  if (!origin) return '/api';
 
   return configured.endsWith('/api') ? configured : `${configured}/api`;
 }
@@ -63,8 +106,21 @@ apiClient.interceptors.request.use((config) => {
 
 export function extractApiError(err: unknown, fallback = 'Request failed'): string {
   if (axios.isAxiosError(err)) {
-    const msg = err.response?.data?.message;
+    const status = err.response?.status;
+    const rawData = err.response?.data;
+    const msg =
+      rawData && typeof rawData === 'object' && 'message' in rawData
+        ? (rawData as { message?: unknown }).message
+        : undefined;
     if (typeof msg === 'string' && msg.trim()) return msg;
+
+    const isHtmlResponse =
+      typeof rawData === 'string' &&
+      (rawData.toLowerCase().includes('<!doctype') || rawData.toLowerCase().includes('<html'));
+    if (status === 405 || isHtmlResponse) {
+      return 'Backend API is not running on this static host (HTTP 405). Deploy the Node.js server or set VITE_API_URL to your backend URL.';
+    }
+
     if (!err.response && err.message === 'Network Error') {
       return 'Unable to reach the server. Please check your connection or wait a moment and try again.';
     }

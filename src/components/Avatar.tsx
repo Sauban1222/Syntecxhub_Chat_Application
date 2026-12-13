@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { getAvatarTone, getInitials, isSafeUrl } from '../utils/formatters';
+import { getAvatarTone, getInitials, resolveMediaUrl } from '../utils/formatters';
 
 interface AvatarProps {
   name: string;
@@ -33,7 +33,8 @@ export function Avatar({
   showPresence = false,
 }: AvatarProps) {
   const [failed, setFailed] = useState(false);
-  const validSrc = src && isSafeUrl(src) && !failed ? src : '';
+  const resolvedSrc = src ? resolveMediaUrl(src) : '';
+  const validSrc = resolvedSrc && !failed ? resolvedSrc : '';
   const tone = getAvatarTone(name || 'Syntecx');
 
   return (

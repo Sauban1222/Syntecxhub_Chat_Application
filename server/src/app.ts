@@ -40,6 +40,12 @@ export function isOriginAllowed(origin: string | undefined, requestHost?: string
     if (
       parsed.hostname.endsWith('.run.app') ||
       parsed.hostname.endsWith('.vercel.app') ||
+      parsed.hostname.endsWith('.workers.dev') ||
+      parsed.hostname.endsWith('.pages.dev') ||
+      parsed.hostname.endsWith('.netlify.app') ||
+      parsed.hostname.endsWith('.onrender.com') ||
+      parsed.hostname.endsWith('.up.railway.app') ||
+      parsed.hostname.endsWith('.fly.dev') ||
       parsed.hostname.endsWith('.googleusercontent.com') ||
       parsed.hostname.endsWith('.cloudworkstations.dev') ||
       parsed.hostname === 'localhost' ||

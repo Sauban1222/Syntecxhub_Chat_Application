@@ -52,6 +52,7 @@ import {
   getConversationTitle,
   getPeerFromConversation,
   isSafeUrl,
+  resolveMediaUrl,
 } from '../utils/formatters';
 import { Avatar } from './Avatar';
 
@@ -668,26 +669,28 @@ export function ChatThread({
                             <>
                               {msg.attachments.length > 0 && (
                                 <div className="space-y-2 mb-1.5">
-                                  {msg.attachments.map((att) =>
-                                    att.mimeType.startsWith('image/') && isSafeUrl(att.url) ? (
+                                  {msg.attachments.map((att) => {
+                                    const safeHref = resolveMediaUrl(att.url);
+                                    if (!safeHref) return null;
+                                    return att.mimeType.startsWith('image/') && isSafeUrl(att.url) ? (
                                       <a
                                         key={att.url}
-                                        href={att.url}
+                                        href={safeHref}
                                         target="_blank"
                                         rel="noreferrer"
                                         className="block rounded-lg overflow-hidden border border-black/10"
                                       >
                                         <img
-                                          src={att.url}
+                                          src={safeHref}
                                           alt={att.name}
                                           referrerPolicy="no-referrer"
                                           className="max-h-60 w-auto object-cover"
                                         />
                                       </a>
-                                    ) : isSafeUrl(att.url) ? (
+                                    ) : (
                                       <a
                                         key={att.url}
-                                        href={att.url}
+                                        href={safeHref}
                                         download={att.name}
                                         className={`flex items-center gap-2.5 p-2 rounded-lg border text-xs ${
                                           isOwn
@@ -704,8 +707,8 @@ export function ChatThread({
                                         </div>
                                         <Download className="w-3.5 h-3.5 shrink-0" />
                                       </a>
-                                    ) : null
-                                  )}
+                                    );
+                                  })}
                                 </div>
                               )}
 
