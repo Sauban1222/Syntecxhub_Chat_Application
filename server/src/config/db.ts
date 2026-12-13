@@ -1,0 +1,44 @@
+import mongoose from 'mongoose';
+import { env } from './env.ts';
+
+let usingMongo = false;
+
+export function isMongoConnected(): boolean {
+  return usingMongo && mongoose.connection.readyState === 1;
+}
+
+export async function connectDB(): Promise<{ mode: 'mongodb' | 'local-store' }> {
+  if (!env.mongodbUri) {
+    usingMongo = false;
+    console.log(
+      '[Database] MONGODB_URI not set — running with persistent server-side JSON store (.data/syntecx-db.json). Set MONGODB_URI to connect MongoDB Atlas.'
+    );
+    return { mode: 'local-store' };
+  }
+
+  try {
+    mongoose.set('strictQuery', true);
+    await mongoose.connect(env.mongodbUri, {
+      serverSelectionTimeoutMS: 2500,
+      connectTimeoutMS: 2500,
+    });
+    usingMongo = true;
+    console.log('[Database] Connected to MongoDB successfully');
+    return { mode: 'mongodb' };
+  } catch (err) {
+    usingMongo = false;
+    await mongoose.disconnect().catch(() => {});
+    console.warn(
+      '[Database] Could not reach MongoDB Atlas (verify Network Access IP whitelist includes 0.0.0.0/0 for cloud preview). Falling back to persistent server-side store (.data/syntecx-db.json):',
+      err instanceof Error ? err.message : err
+    );
+    return { mode: 'local-store' };
+  }
+}
+
+export async function disconnectDB(): Promise<void> {
+  if (mongoose.connection.readyState !== 0) {
+    await mongoose.disconnect();
+  }
+  usingMongo = false;
+}

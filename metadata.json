@@ -1,0 +1,6 @@
+{
+  "name": "Syntecx Chat",
+  "description": "Production-grade real-time messaging platform with private conversations, group chats, chat rooms, presence tracking, and notifications.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
