@@ -66,6 +66,7 @@ export interface StoredConversation {
   room: string | null;
   lastMessage: string | null;
   unreadCounts: Record<string, number>;
+  typingUsers?: { userId: string; name: string; expiresAt: string }[];
   createdAt: string;
   updatedAt: string;
 }
@@ -1279,6 +1280,80 @@ export const dataStore = {
     }
     saveLocalState(state);
     return { updatedMessageIds };
+  },
+
+  async setTypingStatus(
+    conversationId: string,
+    userId: string,
+    name: string,
+    isTyping: boolean
+  ): Promise<void> {
+    const allowed = await this.isUserInConversation(conversationId, userId);
+    if (!allowed) {
+      throw new AppError('Forbidden', 403, 'FORBIDDEN');
+    }
+
+    const now = Date.now();
+    const expiresAt = new Date(now + 5000);
+
+    if (isMongoConnected()) {
+      const conv: any = await ConversationModel.findById(conversationId).select('typingUsers');
+      if (!conv) return;
+      const active = (conv.typingUsers || []).filter(
+        (t: any) => String(t.userId) !== userId && new Date(t.expiresAt).getTime() > now
+      );
+      if (isTyping) {
+        active.push({ userId, name, expiresAt });
+      }
+      conv.typingUsers = active;
+      await conv.save();
+      return;
+    }
+
+    const state = loadLocalState();
+    const conv = state.conversations.find((c) => c._id === conversationId);
+    if (!conv) return;
+    const active = (conv.typingUsers || []).filter(
+      (t) => t.userId !== userId && new Date(t.expiresAt).getTime() > now
+    );
+    if (isTyping) {
+      active.push({ userId, name, expiresAt: expiresAt.toISOString() });
+    }
+    conv.typingUsers = active;
+    saveLocalState(state);
+  },
+
+  async getTypingUsers(
+    conversationId: string,
+    excludeUserId: string
+  ): Promise<{ userId: string; name: string; expiresAt: number }[]> {
+    if (!isValidObjectId(conversationId)) return [];
+    const now = Date.now();
+
+    if (isMongoConnected()) {
+      const conv: any = await ConversationModel.findById(conversationId)
+        .select('typingUsers')
+        .lean();
+      if (!conv || !Array.isArray(conv.typingUsers)) return [];
+      return conv.typingUsers
+        .map((t: any) => ({
+          userId: String(t.userId),
+          name: String(t.name || 'Member'),
+          expiresAt: new Date(t.expiresAt).getTime(),
+        }))
+        .filter((t: any) => t.userId !== excludeUserId && t.expiresAt > now);
+    }
+
+    const state = loadLocalState();
+    const conv = state.conversations.find((c) => c._id === conversationId);
+    if (!conv || !Array.isArray(conv.typingUsers)) return [];
+    return conv.typingUsers
+      .map((t) => ({
+        userId: t.userId,
+        name: t.name,
+        expiresAt: new Date(t.expiresAt).getTime(),
+      }))
+      .filter((t) => t.userId !== excludeUserId && t.expiresAt > now);
   },
 
   async createGroup(input: {

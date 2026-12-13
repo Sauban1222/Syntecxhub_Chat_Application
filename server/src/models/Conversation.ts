@@ -2,6 +2,12 @@ import mongoose, { Schema } from 'mongoose';
 
 export type ConversationType = 'private' | 'group' | 'room';
 
+export interface IConversationTypingUser {
+  userId: string;
+  name: string;
+  expiresAt: Date;
+}
+
 export interface IConversationDoc {
   _id: mongoose.Types.ObjectId;
   participants: mongoose.Types.ObjectId[];
@@ -10,6 +16,7 @@ export interface IConversationDoc {
   room?: mongoose.Types.ObjectId | null;
   lastMessage?: mongoose.Types.ObjectId | null;
   unreadCounts: Map<string, number>;
+  typingUsers?: IConversationTypingUser[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -29,6 +36,16 @@ const conversationSchema = new Schema<IConversationDoc>(
       type: Map,
       of: Number,
       default: {},
+    },
+    typingUsers: {
+      type: [
+        {
+          userId: { type: String, required: true },
+          name: { type: String, required: true },
+          expiresAt: { type: Date, required: true },
+        },
+      ],
+      default: [],
     },
   },
   { timestamps: true }

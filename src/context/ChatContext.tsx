@@ -11,6 +11,7 @@ import {
   conversationsApi,
   messagesApi,
   notificationsApi,
+  usersApi,
 } from '../services/api';
 import { connectSocket, disconnectSocket, getSocket } from '../socket/socketClient';
 import type {
@@ -77,17 +78,18 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
   const activeConvRef = useRef<string | null>(null);
   activeConvRef.current = activeConversationId;
+  const lastTypingPingRef = useRef<Record<string, number>>({});
 
-  const refreshConversations = useCallback(async () => {
+  const refreshConversations = useCallback(async (silent = false) => {
     if (!user) return;
-    setLoadingConversations(true);
+    if (!silent) setLoadingConversations(true);
     try {
       const list = await conversationsApi.list();
       setConversations(list);
     } catch {
       // ignore background refresh error
     } finally {
-      setLoadingConversations(false);
+      if (!silent) setLoadingConversations(false);
     }
   }, [user]);
 
@@ -455,6 +457,78 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     };
   }, [user, token, refreshConversations, refreshNotifications]);
 
+  // Cross-instance MongoDB sync fallback when running across stateless serverless instances
+  // or whenever Socket.io is temporarily disconnected / reconnecting.
+  useEffect(() => {
+    if (!user || socketConnected) return;
+
+    let cancelled = false;
+
+    const syncActiveConversation = async () => {
+      const convId = activeConvRef.current;
+      if (!convId || document.visibilityState !== 'visible') return;
+      try {
+        const data = await conversationsApi.getMessages(convId, { page: 1, limit: 40 });
+        if (cancelled || activeConvRef.current !== convId) return;
+
+        let hasIncomingUnread = false;
+        setMessagesByConv((prev) => {
+          const existing = prev[convId] || [];
+          const incomingIds = new Set(data.messages.map((m) => m.id));
+          const pending = existing.filter((m) => m.pending);
+          const olderPages = existing.filter((m) => !m.pending && !incomingIds.has(m.id));
+          const merged = [...olderPages, ...data.messages, ...pending];
+          return { ...prev, [convId]: merged };
+        });
+
+        for (const m of data.messages) {
+          if (m.sender.id !== user.id && !m.readBy.includes(user.id)) {
+            hasIncomingUnread = true;
+            break;
+          }
+        }
+        if (hasIncomingUnread) {
+          markConversationRead(convId);
+        }
+
+        if (Array.isArray(data.typingUsers)) {
+          setTypingByConv((prev) => ({
+            ...prev,
+            [convId]: data.typingUsers!.filter((t) => t.userId !== user.id),
+          }));
+        }
+      } catch {
+        // ignore transient polling errors
+      }
+    };
+
+    const syncWorkspaceMeta = async () => {
+      if (document.visibilityState !== 'visible') return;
+      try {
+        await Promise.all([
+          refreshConversations(true),
+          refreshNotifications(),
+          usersApi.list({ onlineOnly: true, limit: 50 }).then((onlineUsers) => {
+            if (!cancelled) {
+              setOnlineUserIds(new Set(onlineUsers.map((u) => u.id)));
+            }
+          }),
+        ]);
+      } catch {
+        // ignore transient metadata sync errors
+      }
+    };
+
+    const messageInterval = window.setInterval(syncActiveConversation, 2500);
+    const metaInterval = window.setInterval(syncWorkspaceMeta, 5000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(messageInterval);
+      window.clearInterval(metaInterval);
+    };
+  }, [user, socketConnected, markConversationRead, refreshConversations, refreshNotifications]);
+
   const sendMessage = useCallback(
     async (payload: {
       conversationId: string;
@@ -607,6 +681,13 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     const socket = getSocket();
     if (socket.connected) {
       socket.emit('typing_start', { conversationId });
+      return;
+    }
+    const now = Date.now();
+    const last = lastTypingPingRef.current[conversationId] || 0;
+    if (now - last > 2000) {
+      lastTypingPingRef.current[conversationId] = now;
+      conversationsApi.setTyping(conversationId, true).catch(() => {});
     }
   }, []);
 
@@ -614,7 +695,10 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     const socket = getSocket();
     if (socket.connected) {
       socket.emit('typing_stop', { conversationId });
+      return;
     }
+    delete lastTypingPingRef.current[conversationId];
+    conversationsApi.setTyping(conversationId, false).catch(() => {});
   }, []);
 
   const markNotificationRead = useCallback(async (id: string) => {

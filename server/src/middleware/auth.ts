@@ -74,6 +74,8 @@ function verifyCsrfOnCookieMutation(req: Request): boolean {
   return false;
 }
 
+const lastPresenceTouch = new Map<string, number>();
+
 export async function requireAuth(
   req: AuthenticatedRequest,
   _res: Response,
@@ -103,6 +105,18 @@ export async function requireAuth(
     const user = await dataStore.findUserById(payload.userId);
     if (!user) {
       throw new AppError('Session invalid or account no longer exists', 401, 'UNAUTHORIZED');
+    }
+
+    const now = Date.now();
+    const lastTouch = lastPresenceTouch.get(user._id) || 0;
+    if (now - lastTouch > 30_000) {
+      lastPresenceTouch.set(user._id, now);
+      dataStore
+        .updateUser(user._id, {
+          isOnline: true,
+          lastSeen: new Date(now),
+        })
+        .catch(() => {});
     }
 
     req.user = { id: user._id, username: user.username };

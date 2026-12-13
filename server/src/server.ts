@@ -4,17 +4,15 @@ import path from 'node:path';
 import express from 'express';
 import { createServer as createViteServer } from 'vite';
 import { createExpressApp } from './app.ts';
-import { connectDB } from './config/db.ts';
+import { ensureDatabaseReady } from './config/db.ts';
 import { env } from './config/env.ts';
-import { dataStore } from './services/dataStore.ts';
 import { initializeSocketIO } from './sockets/index.ts';
 
 export async function startServer() {
-  const dbReadyPromise = connectDB()
-    .then(() => dataStore.ensureDefaultRooms())
-    .then(() => dataStore.ensureStarterUsers());
-
-  const app = createExpressApp(dbReadyPromise);
+  const app = createExpressApp(() => ensureDatabaseReady());
+  ensureDatabaseReady().catch((err) => {
+    console.error('[Syntecx Chat] Initial database setup failed:', err);
+  });
   const httpServer = http.createServer(app);
   initializeSocketIO(httpServer);
 

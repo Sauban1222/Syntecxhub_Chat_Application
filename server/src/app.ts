@@ -59,7 +59,9 @@ export function isOriginAllowed(origin: string | undefined, requestHost?: string
   return false;
 }
 
-export function createExpressApp(dbReadyPromise?: Promise<unknown>) {
+export function createExpressApp(
+  dbReady?: Promise<unknown> | (() => Promise<unknown>)
+) {
   const app = express();
   app.set('trust proxy', 1);
 
@@ -90,7 +92,14 @@ export function createExpressApp(dbReadyPromise?: Promise<unknown>) {
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
   app.use(cookieParser());
 
-  app.get('/api/health', (_req, res) => {
+  app.get('/api/health', async (_req, res) => {
+    if (dbReady) {
+      try {
+        await (typeof dbReady === 'function' ? dbReady() : dbReady);
+      } catch {
+        // report current connection state below
+      }
+    }
     res.json({
       success: true,
       status: 'ok',
@@ -99,10 +108,10 @@ export function createExpressApp(dbReadyPromise?: Promise<unknown>) {
     });
   });
 
-  if (dbReadyPromise) {
+  if (dbReady) {
     app.use('/api', async (_req, _res, next) => {
       try {
-        await dbReadyPromise;
+        await (typeof dbReady === 'function' ? dbReady() : dbReady);
         next();
       } catch (err) {
         next(err);

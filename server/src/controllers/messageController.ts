@@ -38,34 +38,36 @@ export async function sendMessage(
       io.to(`conv:${parsed.conversationId}`).emit('receive_message', {
         message: result.message,
       });
+    }
 
-      for (const pid of result.participantIds) {
+    for (const pid of result.participantIds) {
+      if (io) {
         io.to(`user:${pid}`).emit('conversation_updated', {
           conversationId: parsed.conversationId,
           lastMessage: result.message,
           senderId: req.user!.id,
         });
+      }
 
-        if (pid !== req.user!.id) {
-          const notifType =
-            result.conversationType === 'group'
-              ? 'group_message'
-              : result.conversationType === 'room'
-                ? 'room_activity'
-                : 'message';
-          const preview = result.message.content
-            ? result.message.content.slice(0, 80)
-            : 'Sent an attachment';
-          const notification = await dataStore.createNotification({
-            recipientId: pid,
-            senderId: req.user!.id,
-            type: notifType,
-            message: `${result.message.sender.name}: ${preview}`,
-            relatedConversationId: parsed.conversationId,
-          });
-          if (notification) {
-            io.to(`user:${pid}`).emit('notification_received', { notification });
-          }
+      if (pid !== req.user!.id) {
+        const notifType =
+          result.conversationType === 'group'
+            ? 'group_message'
+            : result.conversationType === 'room'
+              ? 'room_activity'
+              : 'message';
+        const preview = result.message.content
+          ? result.message.content.slice(0, 80)
+          : 'Sent an attachment';
+        const notification = await dataStore.createNotification({
+          recipientId: pid,
+          senderId: req.user!.id,
+          type: notifType,
+          message: `${result.message.sender.name}: ${preview}`,
+          relatedConversationId: parsed.conversationId,
+        });
+        if (io && notification) {
+          io.to(`user:${pid}`).emit('notification_received', { notification });
         }
       }
     }

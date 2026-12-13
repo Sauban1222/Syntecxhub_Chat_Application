@@ -158,8 +158,23 @@ npm test
 
 ---
 
-## Production Deployment
+## Production Deployment (Vercel Hobby + MongoDB Atlas)
 
-1. **Database (MongoDB Atlas)**: Create a free M0 cluster, whitelist hosting IPs, create a database user, and copy the SRV connection string into `MONGODB_URI`.
-2. **Backend (Render / Node Host)**: Set `NODE_ENV=production`, `MONGODB_URI`, `JWT_SECRET`, `CLIENT_URL`, and `CORS_ALLOWED_ORIGINS`. Build with `npm install && npm run build` and start with `npm start`.
-3. **Frontend (Vercel)**: Set `VITE_API_URL` and `VITE_SOCKET_URL` to your deployed backend URL and deploy with framework preset `Vite`.
+Syntecx Chat supports unified full-stack deployment on **Vercel** (`vercel.json` + `/api/index.ts`) using **MongoDB Atlas Free (M0)**:
+
+1. **Database (MongoDB Atlas Free M0)**:
+   - Create an M0 cluster, create a database user, and under **Network Access** allow `0.0.0.0/0` so Vercel serverless functions can connect.
+   - Copy the `mongodb+srv://...` connection string.
+2. **Deploy to Vercel**:
+   - Import the repository in Vercel (Framework Preset: **Vite** — `vercel.json` handles `/api/*`, `/socket.io/*`, and SPA rewrites automatically).
+   - Add these **Environment Variables** in Vercel Project Settings:
+     - `NODE_ENV` = `production`
+     - `MONGODB_URI` = your MongoDB Atlas SRV string
+     - `JWT_SECRET` = strong random secret (`openssl rand -hex 32`)
+     - `JWT_EXPIRES_IN` = `7d`
+     - *(Optional, recommended for media uploads)* `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
+     - Leave `VITE_API_URL` and `VITE_SOCKET_URL` blank for unified same-origin deployment on Vercel.
+3. **Verify Live Deployment**:
+   - Visit `https://<your-project>.vercel.app/api/health` and confirm `"database": "mongodb"`.
+   - Note on serverless WebSockets: `api/index.ts` preserves the Socket.io handler where supported by the runtime and automatically pairs with MongoDB-backed cross-instance sync (`POST /api/conversations/:id/typing`, presence heartbeat, message & read-receipt sync) so real-time chat, typing indicators, notifications, and presence remain reliable across isolated Vercel Function instances.
+

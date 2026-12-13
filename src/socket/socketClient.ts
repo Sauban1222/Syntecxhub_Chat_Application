@@ -36,9 +36,9 @@ export function getSocket(): Socket {
       withCredentials: true,
       transports: ['websocket', 'polling'],
       reconnection: true,
-      reconnectionAttempts: Infinity,
-      reconnectionDelay: 800,
-      reconnectionDelayMax: 5000,
+      reconnectionAttempts: 12,
+      reconnectionDelay: 1500,
+      reconnectionDelayMax: 15000,
     });
   }
   return socketInstance;

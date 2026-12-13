@@ -236,7 +236,12 @@ export const conversationsApi = {
   async getMessages(
     conversationId: string,
     params?: { page?: number; limit?: number; search?: string }
-  ): Promise<{ messages: Message[]; hasMore: boolean; total: number }> {
+  ): Promise<{
+    messages: Message[];
+    hasMore: boolean;
+    total: number;
+    typingUsers?: { userId: string; name: string; expiresAt: number }[];
+  }> {
     const res = await apiClient.get(`/conversations/${conversationId}/messages`, {
       params,
     });
@@ -246,6 +251,10 @@ export const conversationsApi = {
   async markRead(conversationId: string): Promise<{ updatedMessageIds: string[] }> {
     const res = await apiClient.put(`/conversations/${conversationId}/read`);
     return res.data;
+  },
+
+  async setTyping(conversationId: string, isTyping: boolean): Promise<void> {
+    await apiClient.post(`/conversations/${conversationId}/typing`, { isTyping });
   },
 };
 

@@ -73,13 +73,16 @@ export async function getConversationMessages(
     const limit = typeof req.query.limit === 'string' ? Number(req.query.limit) : 40;
     const search = typeof req.query.search === 'string' ? req.query.search : '';
 
-    const data = await dataStore.getMessages(conversationId, req.user!.id, {
-      page: Number.isFinite(page) ? page : 1,
-      limit: Number.isFinite(limit) ? limit : 40,
-      search,
-    });
+    const [data, typingUsers] = await Promise.all([
+      dataStore.getMessages(conversationId, req.user!.id, {
+        page: Number.isFinite(page) ? page : 1,
+        limit: Number.isFinite(limit) ? limit : 40,
+        search,
+      }),
+      dataStore.getTypingUsers(conversationId, req.user!.id),
+    ]);
 
-    res.json({ success: true, ...data });
+    res.json({ success: true, ...data, typingUsers });
   } catch (err) {
     next(err);
   }
@@ -107,6 +110,35 @@ export async function markConversationRead(
     }
 
     res.json({ success: true, updatedMessageIds });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function setTypingStatus(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const conversationId = String(req.params.id);
+    const isTyping = Boolean(req.body?.isTyping);
+    const sender = await dataStore.findUserById(req.user!.id);
+    const senderName = sender?.name || req.user!.username;
+
+    await dataStore.setTypingStatus(conversationId, req.user!.id, senderName, isTyping);
+
+    const io = getSocketServer();
+    if (io) {
+      io.to(`conv:${conversationId}`).emit(isTyping ? 'typing_start' : 'typing_stop', {
+        conversationId,
+        userId: req.user!.id,
+        username: req.user!.username,
+        name: senderName,
+      });
+    }
+
+    res.json({ success: true });
   } catch (err) {
     next(err);
   }

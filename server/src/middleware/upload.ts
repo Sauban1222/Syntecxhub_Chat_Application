@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import multer from 'multer';
 import { getCloudinary } from '../config/cloudinary.ts';
@@ -40,7 +41,10 @@ export const uploadMiddleware = multer({
 });
 
 export function getUploadsDirectory(): string {
-  const dir = path.resolve(process.cwd(), 'uploads');
+  const isServerless = process.env.VERCEL === '1' || process.env.VERCEL === 'true';
+  const dir = isServerless
+    ? path.join(os.tmpdir(), 'syntecx-uploads')
+    : path.resolve(process.cwd(), 'uploads');
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
   }
