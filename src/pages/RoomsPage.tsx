@@ -10,6 +10,8 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { BrandMark } from '../components/BrandMark';
 import { ChatThread } from '../components/ChatThread';
 import { useChat } from '../context/ChatContext';
 import { useDebounce } from '../hooks/useDebounce';
@@ -18,7 +20,8 @@ import { conversationsApi, extractApiError, roomsApi } from '../services/api';
 import type { ChatRoom, Conversation } from '../types/chat';
 
 export default function RoomsPage() {
-  const { setActiveConversationId, refreshConversations } = useChat();
+  const navigate = useNavigate();
+  const { setActiveConversationId, refreshConversations, openPrivateConversation } = useChat();
   const [rooms, setRooms] = useState<ChatRoom[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -27,6 +30,7 @@ export default function RoomsPage() {
   const [selectedRoom, setSelectedRoom] = useState<ChatRoom | null>(null);
   const [selectedConv, setSelectedConv] = useState<Conversation | null>(null);
   const [busyRoomId, setBusyRoomId] = useState<string | null>(null);
+  const [roomError, setRoomError] = useState('');
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newName, setNewName] = useState('');
@@ -37,6 +41,7 @@ export default function RoomsPage() {
 
   async function fetchRooms(query = '') {
     setLoading(true);
+    setRoomError('');
     try {
       const list = await roomsApi.list(query);
       setRooms(list);
@@ -44,6 +49,8 @@ export default function RoomsPage() {
         const updated = list.find((r) => r.id === selectedRoom.id);
         if (updated) setSelectedRoom(updated);
       }
+    } catch (err) {
+      setRoomError(extractApiError(err, 'Unable to load chat rooms.'));
     } finally {
       setLoading(false);
     }
@@ -58,19 +65,27 @@ export default function RoomsPage() {
   }, [setActiveConversationId]);
 
   async function openJoinedRoom(room: ChatRoom) {
-    setSelectedRoom(room);
-    setActiveConversationId(room.conversationId);
-    const conv = await conversationsApi.getById(room.conversationId);
-    setSelectedConv(conv);
+    setRoomError('');
+    try {
+      const conv = await conversationsApi.getById(room.conversationId);
+      setSelectedRoom(room);
+      setActiveConversationId(room.conversationId);
+      setSelectedConv(conv);
+    } catch (err) {
+      setRoomError(extractApiError(err, 'Unable to open this room.'));
+    }
   }
 
   async function handleJoin(room: ChatRoom) {
     setBusyRoomId(room.id);
+    setRoomError('');
     try {
       const updated = await roomsApi.join(room.id);
       setRooms((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
       await refreshConversations();
       await openJoinedRoom(updated);
+    } catch (err) {
+      setRoomError(extractApiError(err, 'Unable to join room.'));
     } finally {
       setBusyRoomId(null);
     }
@@ -78,6 +93,7 @@ export default function RoomsPage() {
 
   async function handleLeave(room: ChatRoom) {
     setBusyRoomId(room.id);
+    setRoomError('');
     try {
       const updated = await roomsApi.leave(room.id);
       setRooms((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
@@ -87,6 +103,8 @@ export default function RoomsPage() {
         setActiveConversationId(null);
       }
       await refreshConversations();
+    } catch (err) {
+      setRoomError(extractApiError(err, 'Unable to leave room.'));
     } finally {
       setBusyRoomId(null);
     }
@@ -119,6 +137,15 @@ export default function RoomsPage() {
     }
   }
 
+  async function handleOpenParticipantChat(participantId: string) {
+    try {
+      const conv = await openPrivateConversation(participantId);
+      navigate(`/chat/${conv.id}`);
+    } catch (err) {
+      setRoomError(extractApiError(err, 'Unable to open direct conversation.'));
+    }
+  }
+
   return (
     <WorkspaceLayout>
       <div className="flex h-full min-h-0 overflow-hidden">
@@ -128,12 +155,16 @@ export default function RoomsPage() {
             selectedConv ? 'hidden lg:flex' : 'flex'
           } w-full lg:w-80 xl:w-96 shrink-0 flex-col border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] h-full`}
         >
-          <div className="px-4 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
+          <div className="md:hidden h-14 px-4 border-b border-slate-100 dark:border-slate-800/70 flex items-center justify-between shrink-0">
+            <BrandMark size="sm" />
+          </div>
+
+          <div className="h-16 px-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
             <h1 className="font-display text-lg font-bold tracking-tight">Chat Rooms</h1>
             <button
               type="button"
               onClick={() => setShowCreateModal(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Create Room</span>
@@ -154,6 +185,22 @@ export default function RoomsPage() {
           </div>
 
           <div className="flex-1 overflow-y-auto p-3 pb-16 md:pb-3 space-y-2.5">
+            {roomError && (
+              <div className="flex items-start justify-between gap-2 p-3 rounded-lg border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 text-xs text-red-700 dark:text-red-300">
+                <div className="flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{roomError}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setRoomError('')}
+                  aria-label="Dismiss error"
+                  className="text-red-500 hover:text-red-700 dark:hover:text-red-200"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
             {loading ? (
               <div className="py-12 flex items-center justify-center gap-2 text-xs text-slate-500">
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -171,10 +218,15 @@ export default function RoomsPage() {
                 return (
                   <div
                     key={room.id}
-                    className={`p-3.5 rounded-xl border transition-colors ${
+                    onClick={() => {
+                      if (room.isMember) openJoinedRoom(room);
+                    }}
+                    className={`p-4 rounded-xl border transition-colors ${
+                      room.isMember ? 'cursor-pointer' : ''
+                    } ${
                       isSelected
                         ? 'border-blue-600 bg-blue-50/70 dark:bg-blue-950/30'
-                        : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50'
+                        : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 hover:border-slate-300 dark:hover:border-slate-700'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -196,7 +248,7 @@ export default function RoomsPage() {
                     </div>
 
                     {room.description && (
-                      <p className="text-xs text-slate-600 dark:text-slate-400 mt-2 line-clamp-2">
+                      <p className="text-xs text-slate-600 dark:text-slate-400 mt-2 line-clamp-2 leading-relaxed">
                         {room.description}
                       </p>
                     )}
@@ -206,16 +258,22 @@ export default function RoomsPage() {
                         <>
                           <button
                             type="button"
-                            onClick={() => openJoinedRoom(room)}
-                            className="flex-1 py-1.5 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openJoinedRoom(room);
+                            }}
+                            className="flex-1 py-1.5 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium whitespace-nowrap"
                           >
                             Open room
                           </button>
                           <button
                             type="button"
                             disabled={busy}
-                            onClick={() => handleLeave(room)}
-                            className="inline-flex items-center gap-1 py-1.5 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleLeave(room);
+                            }}
+                            className="inline-flex items-center gap-1 py-1.5 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
                           >
                             <LogOut className="w-3.5 h-3.5" />
                             <span>Leave</span>
@@ -226,7 +284,7 @@ export default function RoomsPage() {
                           type="button"
                           disabled={busy}
                           onClick={() => handleJoin(room)}
-                          className="w-full inline-flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg border border-blue-600 text-blue-600 dark:text-blue-400 hover:bg-blue-600 hover:text-white text-xs font-medium transition-colors"
+                          className="w-full inline-flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg border border-blue-600 text-blue-600 dark:text-blue-400 hover:bg-blue-600 hover:text-white text-xs font-medium transition-colors whitespace-nowrap"
                         >
                           {busy ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -249,6 +307,7 @@ export default function RoomsPage() {
           <ChatThread
             conversation={selectedConv}
             onBackMobile={() => setSelectedConv(null)}
+            onOpenPrivateChat={handleOpenParticipantChat}
           />
         ) : (
           <div className="hidden lg:flex flex-1 flex-col items-center justify-center p-8 text-center bg-slate-50/60 dark:bg-[#0B1120]">

@@ -2,6 +2,7 @@ import {
   AlertCircle,
   Loader2,
   Plus,
+  Search,
   Settings2,
   ShieldCheck,
   UserMinus,
@@ -9,8 +10,10 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Avatar } from '../components/Avatar';
+import { BrandMark } from '../components/BrandMark';
 import { ChatThread } from '../components/ChatThread';
 import { CreateGroupModal } from '../components/CreateGroupModal';
 import { useAuth } from '../context/AuthContext';
@@ -25,15 +28,18 @@ import {
 import type { Conversation, GroupDetail, PublicUser } from '../types/chat';
 
 export default function GroupsPage() {
+  const navigate = useNavigate();
   const { user } = useAuth();
-  const { refreshConversations, setActiveConversationId } = useChat();
+  const { refreshConversations, setActiveConversationId, openPrivateConversation } = useChat();
 
   const [groups, setGroups] = useState<GroupDetail[]>([]);
+  const [groupSearch, setGroupSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [selectedGroup, setSelectedGroup] = useState<GroupDetail | null>(null);
   const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(
     null
   );
+  const [groupError, setGroupError] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showManageModal, setShowManageModal] = useState(false);
 
@@ -45,24 +51,51 @@ export default function GroupsPage() {
   const [manageError, setManageError] = useState('');
   const [manageBusy, setManageBusy] = useState(false);
 
+  const filteredGroups = useMemo(() => {
+    const q = groupSearch.trim().toLowerCase();
+    if (!q) return groups;
+    return groups.filter(
+      (g) =>
+        g.name.toLowerCase().includes(q) ||
+        g.description.toLowerCase().includes(q)
+    );
+  }, [groups, groupSearch]);
+
+  async function handleOpenParticipantChat(participantId: string) {
+    try {
+      const conv = await openPrivateConversation(participantId);
+      navigate(`/chat/${conv.id}`);
+    } catch (err) {
+      setGroupError(extractApiError(err, 'Unable to open direct conversation.'));
+    }
+  }
+
   async function loadGroups() {
     setLoading(true);
+    setGroupError('');
     try {
       const list = await groupsApi.list();
       setGroups(list);
       if (list.length > 0 && !selectedGroup) {
         await openGroup(list[0]);
       }
+    } catch (err) {
+      setGroupError(extractApiError(err, 'Unable to load groups.'));
     } finally {
       setLoading(false);
     }
   }
 
   async function openGroup(group: GroupDetail) {
-    setSelectedGroup(group);
-    setActiveConversationId(group.conversationId);
-    const conv = await conversationsApi.getById(group.conversationId);
-    setSelectedConversation(conv);
+    setGroupError('');
+    try {
+      const conv = await conversationsApi.getById(group.conversationId);
+      setSelectedGroup(group);
+      setActiveConversationId(group.conversationId);
+      setSelectedConversation(conv);
+    } catch (err) {
+      setGroupError(extractApiError(err, 'Unable to open group conversation.'));
+    }
   }
 
   useEffect(() => {
@@ -161,42 +194,81 @@ export default function GroupsPage() {
             selectedConversation ? 'hidden lg:flex' : 'flex'
           } w-full lg:w-80 xl:w-96 shrink-0 flex-col border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] h-full`}
         >
-          <div className="px-4 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
+          <div className="md:hidden h-14 px-4 border-b border-slate-100 dark:border-slate-800/70 flex items-center justify-between shrink-0">
+            <BrandMark size="sm" />
+          </div>
+
+          <div className="h-16 px-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
             <h1 className="font-display text-lg font-bold tracking-tight">Group Chats</h1>
             <button
               type="button"
               onClick={() => setShowCreateModal(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>New Group</span>
             </button>
           </div>
 
+          <div className="p-3 border-b border-slate-200 dark:border-slate-800 shrink-0">
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={groupSearch}
+                onChange={(e) => setGroupSearch(e.target.value)}
+                placeholder="Filter groups..."
+                className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+            </div>
+          </div>
+
           <div className="flex-1 overflow-y-auto p-2 pb-16 md:pb-2 space-y-1">
+            {groupError && (
+              <div className="mx-1 mb-2 flex items-start justify-between gap-2 p-2.5 rounded-lg border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 text-xs text-red-700 dark:text-red-300">
+                <div className="flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{groupError}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setGroupError('')}
+                  aria-label="Dismiss error"
+                  className="text-red-500 hover:text-red-700 dark:hover:text-red-200"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
             {loading ? (
               <div className="py-12 flex items-center justify-center gap-2 text-xs text-slate-500">
                 <Loader2 className="w-4 h-4 animate-spin" />
                 <span>Loading groups...</span>
               </div>
-            ) : groups.length === 0 ? (
+            ) : filteredGroups.length === 0 ? (
               <div className="py-12 px-5 text-center space-y-3">
                 <Users className="w-9 h-9 text-slate-400 mx-auto" />
-                <p className="text-sm font-medium">No group conversations yet</p>
-                <p className="text-xs text-slate-500">
-                  Create a group to collaborate with multiple team members in one shared thread.
+                <p className="text-sm font-medium">
+                  {groups.length === 0 ? 'No group conversations yet' : 'No matching groups'}
                 </p>
-                <button
-                  type="button"
-                  onClick={() => setShowCreateModal(true)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Create your first group</span>
-                </button>
+                <p className="text-xs text-slate-500">
+                  {groups.length === 0
+                    ? 'Create a group to collaborate with multiple team members in one shared thread.'
+                    : 'Try a different search term or create a new group.'}
+                </p>
+                {groups.length === 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowCreateModal(true)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Create your first group</span>
+                  </button>
+                )}
               </div>
             ) : (
-              groups.map((grp) => {
+              filteredGroups.map((grp) => {
                 const active = selectedGroup?.id === grp.id;
                 return (
                   <div
@@ -216,7 +288,7 @@ export default function GroupsPage() {
                       <div className="min-w-0">
                         <div className="text-sm font-semibold truncate">{grp.name}</div>
                         <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                          {grp.members.length} members
+                          <span className="tabular-nums">{grp.members.length}</span> members
                           {grp.admin?.id === user?.id ? ' · Admin' : ''}
                         </div>
                       </div>
@@ -244,14 +316,14 @@ export default function GroupsPage() {
         {selectedConversation ? (
           <div className="flex-1 flex flex-col min-w-0 h-full">
             {selectedGroup && (
-              <div className="px-4 py-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 flex items-center justify-between text-xs">
+              <div className="px-4 py-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 flex items-center justify-between gap-3 text-xs">
                 <span className="text-slate-600 dark:text-slate-400 truncate">
                   {selectedGroup.description || 'Group workspace channel'}
                 </span>
                 <button
                   type="button"
                   onClick={() => openManageModal(selectedGroup)}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-medium hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-medium hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0 whitespace-nowrap"
                 >
                   <Settings2 className="w-3.5 h-3.5" />
                   <span>Manage group</span>
@@ -262,6 +334,7 @@ export default function GroupsPage() {
               <ChatThread
                 conversation={selectedConversation}
                 onBackMobile={() => setSelectedConversation(null)}
+                onOpenPrivateChat={handleOpenParticipantChat}
               />
             </div>
           </div>

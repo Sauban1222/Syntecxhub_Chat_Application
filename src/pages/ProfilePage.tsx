@@ -7,8 +7,9 @@ import {
   Upload,
   User as UserIcon,
 } from 'lucide-react';
-import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Avatar } from '../components/Avatar';
+import { BrandMark } from '../components/BrandMark';
 import { useAuth } from '../context/AuthContext';
 import { WorkspaceLayout } from '../layouts/WorkspaceLayout';
 import { extractApiError, uploadsApi, usersApi } from '../services/api';
@@ -22,6 +23,13 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+
+  useEffect(() => {
+    if (!user) return;
+    setName(user.name);
+    setBio(user.bio);
+    setAvatar(user.avatar);
+  }, [user]);
 
   if (!user) return null;
 
@@ -66,6 +74,9 @@ export default function ProfilePage() {
 
   return (
     <WorkspaceLayout>
+      <div className="md:hidden h-14 px-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] flex items-center justify-between shrink-0">
+        <BrandMark size="sm" />
+      </div>
       <div className="flex-1 overflow-y-auto p-6 sm:p-10 pb-20 md:pb-10 bg-slate-50/60 dark:bg-[#0B1120]">
         <div className="max-w-3xl mx-auto space-y-8">
           <header>

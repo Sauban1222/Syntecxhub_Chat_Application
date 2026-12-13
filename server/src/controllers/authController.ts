@@ -157,6 +157,7 @@ export async function getSession(
         success: true,
         authenticated: true,
         user: sanitizeSelfUser(user),
+        token,
       });
     } catch {
       res.json({ success: true, authenticated: false, user: null });

@@ -1,4 +1,5 @@
 import {
+  ArrowDown,
   ArrowLeft,
   Check,
   CheckCheck,
@@ -108,7 +109,12 @@ export function ChatThread({
   const [directoryUsers, setDirectoryUsers] = useState<PublicUser[]>([]);
   const [groupActionBusy, setGroupActionBusy] = useState(false);
 
+  const [showScrollBottom, setShowScrollBottom] = useState(false);
+
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const composerRef = useRef<HTMLTextAreaElement | null>(null);
+  const emojiContainerRef = useRef<HTMLDivElement | null>(null);
   const typingTimeoutRef = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -123,9 +129,42 @@ export function ChatThread({
     setMsgSearch('');
     setSearchResults(null);
     setShowSearchBar(false);
+    setShowEmojiPicker(false);
+    setShowScrollBottom(false);
     setComposerError('');
     loadMessages(conversation.id, 1);
   }, [conversation.id, loadMessages]);
+
+  useEffect(() => {
+    if (!showEmojiPicker) return;
+    function handleOutsideClick(event: MouseEvent) {
+      if (
+        emojiContainerRef.current &&
+        !emojiContainerRef.current.contains(event.target as Node)
+      ) {
+        setShowEmojiPicker(false);
+      }
+    }
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, [showEmojiPicker]);
+
+  useEffect(() => {
+    function handleWindowKeyDown(e: globalThis.KeyboardEvent) {
+      if (e.key !== 'Escape') return;
+      if (showEmojiPicker) {
+        setShowEmojiPicker(false);
+      } else if (editingMsg) {
+        setEditingMsg(null);
+      } else if (replyTarget) {
+        setReplyTarget(null);
+      } else if (showInfoPanel) {
+        setShowInfoPanel(false);
+      }
+    }
+    window.addEventListener('keydown', handleWindowKeyDown);
+    return () => window.removeEventListener('keydown', handleWindowKeyDown);
+  }, [showEmojiPicker, editingMsg, replyTarget, showInfoPanel]);
 
   useEffect(() => {
     if (!showSearchBar || !debouncedMsgSearch.trim()) {
@@ -160,10 +199,10 @@ export function ChatThread({
   }, [showInfoPanel, conversation.conversationType, conversation.group, addMemberSearch]);
 
   useEffect(() => {
-    if (page === 1) {
+    if (page === 1 && !showScrollBottom) {
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [messages.length, page]);
+  }, [messages.length, page, showScrollBottom]);
 
   const peer = user ? getPeerFromConversation(conversation, user.id) : null;
   const title = user ? getConversationTitle(conversation, user.id) : 'Chat';
@@ -206,8 +245,23 @@ export function ChatThread({
     await loadMessages(conversation.id, nextPage);
   }
 
+  function handleViewportScroll() {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    setShowScrollBottom(distanceFromBottom > 240);
+  }
+
+  function resizeComposer(el?: HTMLTextAreaElement | null) {
+    const target = el || composerRef.current;
+    if (!target) return;
+    target.style.height = 'auto';
+    target.style.height = `${Math.min(target.scrollHeight, 128)}px`;
+  }
+
   function handleTypingChange(nextValue: string) {
     setComposerText(nextValue);
+    resizeComposer();
     emitTypingStart(conversation.id);
     if (typingTimeoutRef.current) {
       window.clearTimeout(typingTimeoutRef.current);
@@ -242,9 +296,13 @@ export function ChatThread({
     const attachmentsToSend = [...pendingAttachments];
     const replyToSend = replyTarget;
     setComposerText('');
+    if (composerRef.current) {
+      composerRef.current.style.height = 'auto';
+    }
     setPendingAttachments([]);
     setReplyTarget(null);
     setShowEmojiPicker(false);
+    setShowScrollBottom(false);
     emitTypingStop(conversation.id);
 
     setSending(true);
@@ -432,120 +490,142 @@ export function ChatThread({
         )}
 
         {/* Messages Viewport */}
-        <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 space-y-3 bg-slate-50/60 dark:bg-[#0B1120]">
-          {hasMore && searchResults === null && (
-            <div className="text-center pb-2">
-              <button
-                type="button"
-                disabled={loadingMessages}
-                onClick={handleLoadOlder}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
-                {loadingMessages && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                <span>Load older messages</span>
-              </button>
-            </div>
-          )}
+        <div className="relative flex-1 min-h-0 flex flex-col">
+          <div
+            ref={scrollContainerRef}
+            onScroll={handleViewportScroll}
+            className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 bg-slate-50/70 dark:bg-[#0B1120]"
+          >
+            {hasMore && searchResults === null && (
+              <div className="text-center pb-3">
+                <button
+                  type="button"
+                  disabled={loadingMessages}
+                  onClick={handleLoadOlder}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  {loadingMessages && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>Load older messages</span>
+                </button>
+              </div>
+            )}
 
-          {loadingMessages && displayedMessages.length === 0 ? (
-            <div className="h-full flex items-center justify-center text-sm text-slate-500 gap-2">
-              <Loader2 className="w-4 h-4 animate-spin" />
-              <span>Loading conversation history...</span>
-            </div>
-          ) : displayedMessages.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-center max-w-sm mx-auto py-12">
-              <img
-                src="/src/assets/images/empty_chat_emblem_1797090407300.jpg"
-                alt="Start a conversation"
-                referrerPolicy="no-referrer"
-                className="w-24 h-24 rounded-xl object-cover border border-slate-200 dark:border-slate-800 mb-4"
-              />
-              <h3 className="font-display text-base font-semibold text-slate-900 dark:text-white">
-                {searchResults !== null ? 'No matching messages' : `Say hello in ${title}`}
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                {searchResults !== null
-                  ? 'Try a different keyword to search this conversation.'
-                  : 'Messages sent here are delivered in real time and stored persistently.'}
-              </p>
-            </div>
-          ) : (
-            displayedMessages.map((msg, idx) => {
-              const prevMsg = idx > 0 ? displayedMessages[idx - 1] : null;
-              const currentDay = new Date(msg.createdAt).toDateString();
-              const prevDay = prevMsg ? new Date(prevMsg.createdAt).toDateString() : '';
-              const showDateDivider = currentDay !== prevDay;
-              const isOwn = user ? msg.sender.id === user.id : false;
-              const isReadByOther = msg.readBy.some((id) => id !== user?.id);
+            {loadingMessages && displayedMessages.length === 0 ? (
+              <div className="h-full flex items-center justify-center text-sm text-slate-500 gap-2">
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>Loading conversation history...</span>
+              </div>
+            ) : displayedMessages.length === 0 ? (
+              <div className="h-full flex flex-col items-center justify-center text-center max-w-sm mx-auto py-12">
+                <img
+                  src="/src/assets/images/empty_chat_emblem_1797090407300.jpg"
+                  alt="Start a conversation"
+                  referrerPolicy="no-referrer"
+                  className="w-24 h-24 rounded-xl object-cover border border-slate-200 dark:border-slate-800 mb-4"
+                />
+                <h3 className="font-display text-base font-semibold text-slate-900 dark:text-white">
+                  {searchResults !== null ? 'No matching messages' : `Say hello in ${title}`}
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
+                  {searchResults !== null
+                    ? 'Try a different keyword to search this conversation.'
+                    : 'Messages sent here are delivered in real time and stored persistently.'}
+                </p>
+              </div>
+            ) : (
+              displayedMessages.map((msg, idx) => {
+                const prevMsg = idx > 0 ? displayedMessages[idx - 1] : null;
+                const currentDay = new Date(msg.createdAt).toDateString();
+                const prevDay = prevMsg ? new Date(prevMsg.createdAt).toDateString() : '';
+                const showDateDivider = currentDay !== prevDay;
+                const withinClusterWindow =
+                  prevMsg &&
+                  !showDateDivider &&
+                  prevMsg.sender.id === msg.sender.id &&
+                  Math.abs(
+                    new Date(msg.createdAt).getTime() -
+                      new Date(prevMsg.createdAt).getTime()
+                  ) <
+                    5 * 60 * 1000;
+                const isGroupedWithPrev = Boolean(withinClusterWindow);
+                const isOwn = user ? msg.sender.id === user.id : false;
+                const isReadByOther = msg.readBy.some((id) => id !== user?.id);
 
-              return (
-                <div key={msg.id}>
-                  {showDateDivider && (
-                    <div className="flex items-center justify-center my-4">
-                      <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 px-2.5 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md">
-                        {formatDateSeparator(msg.createdAt)}
-                      </span>
-                    </div>
-                  )}
-
+                return (
                   <div
-                    className={`group flex items-end gap-2 ${
-                      isOwn ? 'justify-end' : 'justify-start'
-                    }`}
+                    key={msg.id}
+                    className={idx === 0 || showDateDivider ? '' : isGroupedWithPrev ? 'mt-1' : 'mt-3.5'}
                   >
-                    {!isOwn && (
-                      <Avatar name={msg.sender.name} src={msg.sender.avatar} size="xs" />
+                    {showDateDivider && (
+                      <div className="flex items-center justify-center my-4">
+                        <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 px-2.5 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md">
+                          {formatDateSeparator(msg.createdAt)}
+                        </span>
+                      </div>
                     )}
 
-                    <div className={`max-w-[78%] sm:max-w-[68%] flex flex-col ${isOwn ? 'items-end' : 'items-start'}`}>
-                      {!isOwn && conversation.conversationType !== 'private' && (
-                        <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 ml-1 mb-0.5">
-                          {msg.sender.name}
-                        </span>
+                    <div
+                      className={`group flex items-end gap-2 ${
+                        isOwn ? 'justify-end' : 'justify-start'
+                      }`}
+                    >
+                      {!isOwn && (
+                        isGroupedWithPrev ? (
+                          <div className="w-7 shrink-0" aria-hidden="true" />
+                        ) : (
+                          <Avatar name={msg.sender.name} src={msg.sender.avatar} size="xs" />
+                        )
                       )}
 
-                      <div className="flex items-center gap-1.5">
-                        {isOwn && !msg.deletedAt && !msg.pending && (
-                          <div className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex items-center gap-0.5">
-                            <button
-                              type="button"
-                              onClick={() => setReplyTarget(msg)}
-                              aria-label="Reply"
-                              className="p-1 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-                            >
-                              <Reply className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingMsg(msg);
-                                setEditValue(msg.content);
-                              }}
-                              aria-label="Edit message"
-                              className="p-1 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-                            >
-                              <Edit3 className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteMsg(msg.id)}
-                              aria-label="Delete message"
-                              className="p-1 rounded text-slate-400 hover:text-red-600"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
+                      <div className={`max-w-[82%] sm:max-w-[68%] flex flex-col ${isOwn ? 'items-end' : 'items-start'}`}>
+                        {!isOwn && !isGroupedWithPrev && conversation.conversationType !== 'private' && (
+                          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 ml-1 mb-0.5">
+                            {msg.sender.name}
+                          </span>
                         )}
 
-                        <div
-                          className={`rounded-xl px-3.5 py-2 text-sm leading-relaxed border ${
-                            msg.deletedAt
-                              ? 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-500 italic'
-                              : isOwn
-                                ? 'bg-blue-600 border-blue-600 text-white'
-                                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100'
-                          }`}
-                        >
+                        <div className="flex items-center gap-1.5">
+                          {isOwn && !msg.deletedAt && !msg.pending && (
+                            <div className="opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity flex items-center gap-0.5">
+                              <button
+                                type="button"
+                                onClick={() => setReplyTarget(msg)}
+                                aria-label="Reply"
+                                className="p-1 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                              >
+                                <Reply className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingMsg(msg);
+                                  setEditValue(msg.content);
+                                }}
+                                aria-label="Edit message"
+                                className="p-1 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteMsg(msg.id)}
+                                aria-label="Delete message"
+                                className="p-1 rounded text-slate-400 hover:text-red-600"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          )}
+
+                          <div
+                            className={`rounded-xl px-3.5 py-2 text-sm leading-relaxed border ${
+                              msg.deletedAt
+                                ? 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-500 italic'
+                                : isOwn
+                                  ? 'bg-blue-600 border-blue-600 text-white shadow-xs'
+                                  : 'bg-white dark:bg-[#131C31] border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 shadow-xs'
+                            }`}
+                          >
                           {msg.replyTo && !msg.deletedAt && (
                             <div
                               className={`mb-2 px-2.5 py-1.5 rounded-lg text-xs border ${
@@ -667,7 +747,7 @@ export function ChatThread({
                             type="button"
                             onClick={() => setReplyTarget(msg)}
                             aria-label="Reply to message"
-                            className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity p-1 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                            className="opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus:opacity-100 transition-opacity p-1 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
                           >
                             <Reply className="w-3.5 h-3.5" />
                           </button>
@@ -679,7 +759,23 @@ export function ChatThread({
               );
             })
           )}
-          <div ref={messagesEndRef} />
+            <div ref={messagesEndRef} />
+          </div>
+
+          {showScrollBottom && (
+            <button
+              type="button"
+              onClick={() => {
+                setShowScrollBottom(false);
+                messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+              }}
+              aria-label="Jump to latest messages"
+              className="absolute bottom-4 right-5 z-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-md text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+            >
+              <ArrowDown className="w-3.5 h-3.5 text-blue-600" />
+              <span>Latest</span>
+            </button>
+          )}
         </div>
 
         {/* Message Composer */}
@@ -741,12 +837,18 @@ export function ChatThread({
           ) : (
             <form onSubmit={handleSend} className="relative flex items-end gap-2">
               {showEmojiPicker && (
-                <div className="absolute bottom-14 left-0 z-20 p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-lg grid grid-cols-8 gap-1">
+                <div
+                  ref={emojiContainerRef}
+                  className="absolute bottom-14 left-0 z-20 p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-lg grid grid-cols-8 gap-1"
+                >
                   {EMOJIS.map((em) => (
                     <button
                       key={em}
                       type="button"
-                      onClick={() => setComposerText((prev) => prev + em)}
+                      onClick={() => {
+                        setComposerText((prev) => prev + em);
+                        composerRef.current?.focus();
+                      }}
                       className="w-8 h-8 rounded hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-base"
                     >
                       {em}
@@ -781,18 +883,24 @@ export function ChatThread({
                 type="button"
                 onClick={() => setShowEmojiPicker((prev) => !prev)}
                 aria-label="Insert emoji"
-                className="p-2.5 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
+                aria-expanded={showEmojiPicker}
+                className={`p-2.5 rounded-lg transition-colors shrink-0 ${
+                  showEmojiPicker
+                    ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400'
+                    : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                }`}
               >
                 <Smile className="w-4 h-4" />
               </button>
 
               <textarea
+                ref={composerRef}
                 rows={1}
                 value={composerText}
                 onChange={(e) => handleTypingChange(e.target.value)}
                 onKeyDown={handleKeyDown}
                 placeholder={`Message ${title}...`}
-                className="flex-1 max-h-32 px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 resize-none"
+                className="flex-1 min-h-[42px] max-h-32 px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 resize-none overflow-y-auto"
               />
 
               <button
@@ -814,20 +922,29 @@ export function ChatThread({
         </footer>
       </div>
 
-      {/* Right Information Panel */}
+      {/* Right Information Panel (Responsive Slide-over on < xl, Docked on xl+) */}
       {showInfoPanel && (
-        <aside className="hidden xl:flex w-80 shrink-0 flex-col border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] h-full overflow-y-auto">
-          <div className="h-16 px-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
-            <h3 className="font-display text-sm font-semibold">Conversation Details</h3>
-            <button
-              type="button"
-              onClick={() => setShowInfoPanel(false)}
-              aria-label="Close details"
-              className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+        <>
+          <div
+            onClick={() => setShowInfoPanel(false)}
+            className="xl:hidden fixed inset-0 z-30 bg-slate-950/50 backdrop-blur-[1px]"
+            aria-hidden="true"
+          />
+          <aside
+            aria-label="Conversation details"
+            className="fixed inset-y-0 right-0 z-40 xl:static xl:z-auto flex w-80 max-w-[85vw] shrink-0 flex-col border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] h-full overflow-y-auto shadow-2xl xl:shadow-none"
+          >
+            <div className="h-16 px-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
+              <h3 className="font-display text-sm font-semibold">Conversation Details</h3>
+              <button
+                type="button"
+                onClick={() => setShowInfoPanel(false)}
+                aria-label="Close details"
+                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
 
           <div className="p-5 space-y-6">
             <div className="flex flex-col items-center text-center">
@@ -991,6 +1108,7 @@ export function ChatThread({
             </div>
           </div>
         </aside>
+        </>
       )}
     </div>
   );

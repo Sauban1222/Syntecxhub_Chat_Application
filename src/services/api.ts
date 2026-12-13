@@ -104,7 +104,7 @@ export const authApi = {
     return res.data;
   },
 
-  async session(): Promise<{ authenticated: boolean; user: SelfUser | null }> {
+  async session(): Promise<{ authenticated: boolean; user: SelfUser | null; token?: string }> {
     const res = await apiClient.get('/auth/session');
     return res.data;
   },

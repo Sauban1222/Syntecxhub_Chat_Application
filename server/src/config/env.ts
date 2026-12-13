@@ -5,6 +5,12 @@ dotenv.config();
 
 const runtimeFallbackJwtSecret = crypto.randomBytes(32).toString('hex');
 
+if (process.env.NODE_ENV === 'production' && !(process.env.JWT_SECRET || '').trim()) {
+  console.warn(
+    '[Syntecx Chat] Warning: JWT_SECRET is not set in production; using ephemeral runtime signing key.'
+  );
+}
+
 export const env = {
   port: Number(process.env.PORT || 3000),
   nodeEnv: process.env.NODE_ENV || 'development',

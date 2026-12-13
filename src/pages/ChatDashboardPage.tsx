@@ -183,12 +183,12 @@ export default function ChatDashboardPage() {
           } w-full lg:w-80 xl:w-96 shrink-0 flex-col border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] h-full`}
         >
           {/* Mobile Header */}
-          <div className="md:hidden px-4 pt-3 pb-1 flex items-center justify-between">
+          <div className="md:hidden h-14 px-4 border-b border-slate-100 dark:border-slate-800/70 flex items-center justify-between shrink-0">
             <BrandMark size="sm" />
           </div>
 
           {/* Panel Header */}
-          <div className="px-4 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
+          <div className="h-16 px-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
             <h1 className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-white">
               {filter === 'online' ? 'Online Users' : 'Messages'}
             </h1>
@@ -197,7 +197,7 @@ export default function ChatDashboardPage() {
                 type="button"
                 onClick={() => setShowNewChat(true)}
                 title="Start private chat"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition-colors whitespace-nowrap"
               >
                 <MessageSquarePlus className="w-3.5 h-3.5" />
                 <span>New Chat</span>
@@ -207,7 +207,7 @@ export default function ChatDashboardPage() {
                 onClick={() => setShowCreateGroup(true)}
                 title="Create group chat"
                 aria-label="Create group chat"
-                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               >
                 <Users className="w-4 h-4" />
               </button>
@@ -500,8 +500,8 @@ export default function ChatDashboardPage() {
                             {preview}
                           </span>
                           {conv.unreadCount > 0 && (
-                            <span className="font-mono text-[11px] tabular-nums min-w-[20px] h-5 px-1.5 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0">
-                              {conv.unreadCount}
+                            <span className="font-mono text-[11px] tabular-nums min-w-[20px] h-5 px-1.5 rounded-md bg-blue-600 text-white flex items-center justify-center shrink-0">
+                              {conv.unreadCount > 99 ? '99+' : conv.unreadCount}
                             </span>
                           )}
                         </div>
@@ -522,35 +522,65 @@ export default function ChatDashboardPage() {
             onOpenPrivateChat={handleOpenParticipantChat}
           />
         ) : (
-          <div className="hidden lg:flex flex-1 flex-col items-center justify-center p-8 text-center bg-slate-50/60 dark:bg-[#0B1120]">
-            <img
-              src="/src/assets/images/empty_chat_emblem_1797090407300.jpg"
-              alt="Syntecx Chat workspace"
-              referrerPolicy="no-referrer"
-              className="w-28 h-28 rounded-2xl object-cover border border-slate-200 dark:border-slate-800 mb-6"
-            />
-            <h2 className="font-display text-xl font-bold text-slate-900 dark:text-white">
-              Select a conversation to start messaging
-            </h2>
-            <p className="text-sm text-slate-600 dark:text-slate-400 max-w-md mt-2">
-              Choose an existing thread from the list, search for a registered teammate, or create a new group conversation.
-            </p>
-            <div className="flex items-center gap-3 mt-6">
-              <button
-                type="button"
-                onClick={() => setShowNewChat(true)}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition-colors"
-              >
-                <MessageSquarePlus className="w-4 h-4" />
-                <span>Start private chat</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate('/rooms')}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-sm font-medium transition-colors"
-              >
-                <span>Browse chat rooms</span>
-              </button>
+          <div className="hidden lg:flex flex-1 flex-col items-center justify-center p-10 text-center bg-slate-50/70 dark:bg-[#0B1120]">
+            <div className="max-w-lg w-full space-y-6">
+              <img
+                src="/src/assets/images/empty_chat_emblem_1797090407300.jpg"
+                alt="Syntecx Chat workspace"
+                referrerPolicy="no-referrer"
+                className="w-24 h-24 rounded-2xl object-cover border border-slate-200 dark:border-slate-800 mx-auto shadow-xs"
+              />
+              <div className="space-y-2">
+                <h2 className="font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-white [text-wrap:balance]">
+                  Select a conversation to start messaging
+                </h2>
+                <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                  Choose an existing thread on the left, message a workspace member directly, or collaborate inside a topic room.
+                </p>
+              </div>
+              <div className="flex items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowNewChat(true)}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition-colors whitespace-nowrap"
+                >
+                  <MessageSquarePlus className="w-4 h-4" />
+                  <span>New private chat</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/rooms')}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-sm font-medium transition-colors whitespace-nowrap"
+                >
+                  <span>Browse chat rooms</span>
+                </button>
+              </div>
+              <div className="grid grid-cols-3 gap-4 pt-6 border-t border-slate-200/80 dark:border-slate-800/80 text-left">
+                <div>
+                  <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                    Direct Messages
+                  </div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    1-on-1 private threads with read receipts
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                    Team Groups
+                  </div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Admin-managed member channels
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                    Chat Rooms
+                  </div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Open topic channels anyone can join
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         )}

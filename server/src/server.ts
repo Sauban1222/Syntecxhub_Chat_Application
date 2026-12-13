@@ -10,7 +10,9 @@ import { dataStore } from './services/dataStore.ts';
 import { initializeSocketIO } from './sockets/index.ts';
 
 export async function startServer() {
-  const dbReadyPromise = connectDB().then(() => dataStore.ensureDefaultRooms());
+  const dbReadyPromise = connectDB()
+    .then(() => dataStore.ensureDefaultRooms())
+    .then(() => dataStore.ensureStarterUsers());
 
   const app = createExpressApp(dbReadyPromise);
   const httpServer = http.createServer(app);

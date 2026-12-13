@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import { isMongoConnected } from '../config/db.ts';
 import { UserModel } from '../models/User.ts';
@@ -404,6 +405,108 @@ export const dataStore = {
         createdBy: null,
         members: [],
         conversation: convId,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+    saveLocalState(state);
+  },
+
+  async ensureStarterUsers(): Promise<void> {
+    const starterMembers = [
+      {
+        name: 'Maya Lin',
+        username: 'maya_lin',
+        email: 'maya.lin@syntecx.dev',
+        bio: 'Frontend Architect · UI Systems & Accessibility',
+      },
+      {
+        name: 'Daniel Okafor',
+        username: 'daniel_okafor',
+        email: 'daniel.okafor@syntecx.dev',
+        bio: 'Backend Engineer · Distributed APIs & Socket.io',
+      },
+      {
+        name: 'Priya Nair',
+        username: 'priya_nair',
+        email: 'priya.nair@syntecx.dev',
+        bio: 'Product Designer · Interaction & Design Systems',
+      },
+      {
+        name: 'Lucas Silva',
+        username: 'lucas_silva',
+        email: 'lucas.silva@syntecx.dev',
+        bio: 'Platform Engineer · Cloud Infrastructure & Reliability',
+      },
+    ];
+
+    const starterPassword = process.env.STARTER_USER_PASSWORD || 'SyntecxMember#2026';
+
+    if (isMongoConnected()) {
+      const existingDocs = await UserModel.find({
+        $or: [
+          { username: { $in: starterMembers.map((m) => m.username) } },
+          { email: { $in: starterMembers.map((m) => m.email) } },
+        ],
+      })
+        .select('username email')
+        .lean();
+
+      const existingUsernames = new Set(existingDocs.map((d: any) => String(d.username).toLowerCase()));
+      const existingEmails = new Set(existingDocs.map((d: any) => String(d.email).toLowerCase()));
+
+      const missing = starterMembers.filter(
+        (m) => !existingUsernames.has(m.username) && !existingEmails.has(m.email)
+      );
+
+      if (missing.length === 0) return;
+
+      const passwordHash = await bcrypt.hash(starterPassword, 10);
+      await UserModel.insertMany(
+        missing.map((member) => ({
+          name: member.name,
+          username: member.username,
+          email: member.email,
+          password: passwordHash,
+          avatar: '',
+          bio: member.bio,
+          isOnline: false,
+          lastSeen: new Date(),
+        }))
+      );
+      return;
+    }
+
+    const state = loadLocalState();
+    const missingLocal = starterMembers.filter(
+      (m) =>
+        !state.users.some(
+          (u) => u.username.toLowerCase() === m.username || u.email.toLowerCase() === m.email
+        )
+    );
+    if (missingLocal.length === 0) return;
+
+    const passwordHash = await bcrypt.hash(starterPassword, 10);
+    const now = new Date().toISOString();
+    for (const member of missingLocal) {
+      state.users.push({
+        _id: newId(),
+        name: member.name,
+        username: member.username,
+        email: member.email,
+        password: passwordHash,
+        avatar: '',
+        bio: member.bio,
+        isOnline: false,
+        lastSeen: now,
+        privacy: {
+          showOnlineStatus: true,
+          showLastSeen: true,
+          readReceipts: true,
+        },
+        themePreference: 'light',
+        resetTokenHash: null,
+        resetTokenExpires: null,
         createdAt: now,
         updatedAt: now,
       });

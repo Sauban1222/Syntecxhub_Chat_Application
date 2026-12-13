@@ -20,18 +20,18 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
           <BrandMark size="lg" inverted />
         </div>
 
-        <div className="relative z-10 max-w-lg space-y-6 my-auto">
-          <div className="rounded-xl overflow-hidden border border-slate-700/60 bg-slate-900/60">
+        <div className="relative z-10 max-w-lg space-y-7 my-auto">
+          <div className="rounded-xl overflow-hidden border border-slate-700/70 bg-slate-900/80 shadow-lg">
             <img
               src="/src/assets/images/auth_workspace_visual_1797090405944.jpg"
-              alt="Syntecx Chat real-time network geometry"
+              alt="Syntecx Chat real-time messaging network"
               referrerPolicy="no-referrer"
               className="w-full h-56 object-cover"
             />
           </div>
 
           <div className="space-y-3">
-            <h1 className="font-display text-3xl xl:text-4xl font-semibold tracking-tight text-white [text-wrap:balance]">
+            <h1 className="font-display text-3xl xl:text-4xl font-semibold tracking-tight text-white [text-wrap:balance] leading-[1.15]">
               Real-time team communication built for clarity and speed.
             </h1>
             <p className="text-slate-300 text-base leading-relaxed">
@@ -39,18 +39,18 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
             </p>
           </div>
 
-          <div className="grid grid-cols-3 gap-6 pt-4 border-t border-slate-800">
+          <div className="grid grid-cols-3 gap-6 pt-5 border-t border-slate-800">
             <div>
               <div className="text-sm font-semibold text-white">Direct & Group</div>
-              <div className="text-xs text-slate-400 mt-0.5">Role-managed channels</div>
+              <div className="text-xs text-slate-400 mt-1">Role-managed channels</div>
             </div>
             <div>
               <div className="text-sm font-semibold text-white">Live Presence</div>
-              <div className="text-xs text-slate-400 mt-0.5">Typing & read receipts</div>
+              <div className="text-xs text-slate-400 mt-1">Typing & read receipts</div>
             </div>
             <div>
               <div className="text-sm font-semibold text-white">Persistent</div>
-              <div className="text-xs text-slate-400 mt-0.5">MongoDB-backed history</div>
+              <div className="text-xs text-slate-400 mt-1">MongoDB-backed history</div>
             </div>
           </div>
         </div>
@@ -88,15 +88,17 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
         </div>
 
         <div className="w-full max-w-md mx-auto my-auto py-8">
-          <div className="mb-8">
-            <h2 className="font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+          <div className="mb-7">
+            <h2 className="font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-white [text-wrap:balance]">
               {title}
             </h2>
-            <p className="text-sm text-slate-600 dark:text-slate-400 mt-1.5">
+            <p className="text-sm text-slate-600 dark:text-slate-400 mt-1.5 leading-relaxed">
               {subtitle}
             </p>
           </div>
-          {children}
+          <div className="p-6 sm:p-7 rounded-xl bg-white dark:bg-[#0F172A] border border-slate-200 dark:border-slate-800 shadow-xs">
+            {children}
+          </div>
         </div>
 
         <div className="text-center text-xs text-slate-500 dark:text-slate-500">

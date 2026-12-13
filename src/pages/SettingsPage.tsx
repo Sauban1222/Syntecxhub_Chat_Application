@@ -7,7 +7,8 @@ import {
   Shield,
   Sun,
 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { BrandMark } from '../components/BrandMark';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { WorkspaceLayout } from '../layouts/WorkspaceLayout';
@@ -28,6 +29,14 @@ export default function SettingsPage() {
   );
   const [savingPrivacy, setSavingPrivacy] = useState(false);
   const [privacyMsg, setPrivacyMsg] = useState('');
+  const [privacyError, setPrivacyError] = useState('');
+
+  useEffect(() => {
+    if (!user) return;
+    setShowOnlineStatus(user.privacy?.showOnlineStatus !== false);
+    setShowLastSeen(user.privacy?.showLastSeen !== false);
+    setReadReceipts(user.privacy?.readReceipts !== false);
+  }, [user]);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -51,10 +60,13 @@ export default function SettingsPage() {
   ) {
     setSavingPrivacy(true);
     setPrivacyMsg('');
+    setPrivacyError('');
     try {
       const updated = await usersApi.updateProfile({ privacy: patch });
       updateUserState(updated);
       setPrivacyMsg('Privacy preferences saved.');
+    } catch (err) {
+      setPrivacyError(extractApiError(err, 'Could not save privacy settings.'));
     } finally {
       setSavingPrivacy(false);
     }
@@ -89,6 +101,9 @@ export default function SettingsPage() {
 
   return (
     <WorkspaceLayout>
+      <div className="md:hidden h-14 px-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] flex items-center justify-between shrink-0">
+        <BrandMark size="sm" />
+      </div>
       <div className="flex-1 overflow-y-auto p-6 sm:p-10 pb-20 md:pb-10 bg-slate-50/60 dark:bg-[#0B1120]">
         <div className="max-w-3xl mx-auto space-y-8">
           <header>
@@ -156,67 +171,104 @@ export default function SettingsPage() {
               {savingPrivacy && <Loader2 className="w-4 h-4 animate-spin text-slate-400" />}
             </div>
 
+            {privacyError && (
+              <div className="flex items-start gap-2 p-3 rounded-lg border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 text-xs text-red-700 dark:text-red-300">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{privacyError}</span>
+              </div>
+            )}
+
             {privacyMsg && (
               <p className="text-xs text-emerald-600 dark:text-emerald-400">{privacyMsg}</p>
             )}
 
             <div className="divide-y divide-slate-100 dark:divide-slate-800">
-              <label className="py-3 flex items-center justify-between gap-4 cursor-pointer">
+              <div className="py-3.5 flex items-center justify-between gap-4">
                 <div>
                   <div className="text-sm font-medium">Show online status</div>
-                  <div className="text-xs text-slate-500">
+                  <div className="text-xs text-slate-500 dark:text-slate-400">
                     Allow other users to see when you are actively connected
                   </div>
                 </div>
-                <input
-                  type="checkbox"
-                  checked={showOnlineStatus}
-                  onChange={(e) => {
-                    const val = e.target.checked;
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={showOnlineStatus}
+                  aria-label="Show online status"
+                  onClick={() => {
+                    const val = !showOnlineStatus;
                     setShowOnlineStatus(val);
                     handleSavePrivacy({ showOnlineStatus: val });
                   }}
-                  className="w-4 h-4 accent-blue-600"
-                />
-              </label>
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-150 ${
+                    showOnlineStatus ? 'bg-blue-600' : 'bg-slate-300 dark:bg-slate-700'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform duration-150 ${
+                      showOnlineStatus ? 'translate-x-6' : 'translate-x-1'
+                    }`}
+                  />
+                </button>
+              </div>
 
-              <label className="py-3 flex items-center justify-between gap-4 cursor-pointer">
+              <div className="py-3.5 flex items-center justify-between gap-4">
                 <div>
                   <div className="text-sm font-medium">Share last seen timestamp</div>
-                  <div className="text-xs text-slate-500">
+                  <div className="text-xs text-slate-500 dark:text-slate-400">
                     Display your last active time when you go offline
                   </div>
                 </div>
-                <input
-                  type="checkbox"
-                  checked={showLastSeen}
-                  onChange={(e) => {
-                    const val = e.target.checked;
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={showLastSeen}
+                  aria-label="Share last seen timestamp"
+                  onClick={() => {
+                    const val = !showLastSeen;
                     setShowLastSeen(val);
                     handleSavePrivacy({ showLastSeen: val });
                   }}
-                  className="w-4 h-4 accent-blue-600"
-                />
-              </label>
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-150 ${
+                    showLastSeen ? 'bg-blue-600' : 'bg-slate-300 dark:bg-slate-700'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform duration-150 ${
+                      showLastSeen ? 'translate-x-6' : 'translate-x-1'
+                    }`}
+                  />
+                </button>
+              </div>
 
-              <label className="py-3 flex items-center justify-between gap-4 cursor-pointer">
+              <div className="py-3.5 flex items-center justify-between gap-4">
                 <div>
                   <div className="text-sm font-medium">Send read receipts</div>
-                  <div className="text-xs text-slate-500">
+                  <div className="text-xs text-slate-500 dark:text-slate-400">
                     Let senders know when you have opened and read their messages
                   </div>
                 </div>
-                <input
-                  type="checkbox"
-                  checked={readReceipts}
-                  onChange={(e) => {
-                    const val = e.target.checked;
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={readReceipts}
+                  aria-label="Send read receipts"
+                  onClick={() => {
+                    const val = !readReceipts;
                     setReadReceipts(val);
                     handleSavePrivacy({ readReceipts: val });
                   }}
-                  className="w-4 h-4 accent-blue-600"
-                />
-              </label>
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-150 ${
+                    readReceipts ? 'bg-blue-600' : 'bg-slate-300 dark:bg-slate-700'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform duration-150 ${
+                      readReceipts ? 'translate-x-6' : 'translate-x-1'
+                    }`}
+                  />
+                </button>
+              </div>
             </div>
           </section>
 

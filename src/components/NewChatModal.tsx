@@ -1,5 +1,6 @@
 import { Loader2, MessageSquarePlus, Search, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useChat } from '../context/ChatContext';
 import { useDebounce } from '../hooks/useDebounce';
 import { usersApi } from '../services/api';
 import type { PublicUser } from '../types/chat';
@@ -12,6 +13,7 @@ interface NewChatModalProps {
 }
 
 export function NewChatModal({ isOpen, onClose, onSelectUser }: NewChatModalProps) {
+  const { onlineUserIds } = useChat();
   const [search, setSearch] = useState('');
   const debounced = useDebounce(search, 250);
   const [users, setUsers] = useState<PublicUser[]>([]);
@@ -19,7 +21,10 @@ export function NewChatModal({ isOpen, onClose, onSelectUser }: NewChatModalProp
   const [startingUserId, setStartingUserId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      setSearch('');
+      return;
+    }
     let active = true;
     setLoading(true);
     usersApi
@@ -59,9 +64,14 @@ export function NewChatModal({ isOpen, onClose, onSelectUser }: NewChatModalProp
     >
       <div className="w-full max-w-md rounded-xl bg-white dark:bg-[#0F172A] border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-800">
-          <h2 id="new-chat-title" className="font-display text-lg font-semibold">
-            Start a Private Chat
-          </h2>
+          <div>
+            <h2 id="new-chat-title" className="font-display text-lg font-semibold">
+              Start a Private Chat
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Select a workspace member to message directly
+            </p>
+          </div>
           <button
             type="button"
             onClick={onClose}
@@ -96,38 +106,46 @@ export function NewChatModal({ isOpen, onClose, onSelectUser }: NewChatModalProp
                 No matching registered users found.
               </div>
             ) : (
-              users.map((u) => (
-                <button
-                  key={u.id}
-                  type="button"
-                  disabled={startingUserId === u.id}
-                  onClick={() => handleStart(u)}
-                  className="w-full flex items-center justify-between px-3 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors text-left rounded-lg"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <Avatar
-                      name={u.name}
-                      src={u.avatar}
-                      size="sm"
-                      isOnline={u.isOnline}
-                      showPresence={true}
-                    />
-                    <div className="min-w-0">
-                      <div className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
-                        {u.name}
-                      </div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                        @{u.username} · {u.isOnline ? 'Online' : 'Offline'}
+              users.map((u) => {
+                const isOnline = onlineUserIds.has(u.id) || u.isOnline;
+                return (
+                  <button
+                    key={u.id}
+                    type="button"
+                    disabled={startingUserId === u.id}
+                    onClick={() => handleStart(u)}
+                    className="w-full flex items-center justify-between px-3 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors text-left rounded-lg"
+                  >
+                    <div className="flex items-center gap-3 min-w-0 pr-3">
+                      <Avatar
+                        name={u.name}
+                        src={u.avatar}
+                        size="sm"
+                        isOnline={isOnline}
+                        showPresence={true}
+                      />
+                      <div className="min-w-0">
+                        <div className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
+                          {u.name}
+                        </div>
+                        <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                          @{u.username} · {isOnline ? 'Online' : 'Offline'}
+                        </div>
+                        {u.bio && (
+                          <div className="text-[11px] text-slate-400 dark:text-slate-500 truncate mt-0.5">
+                            {u.bio}
+                          </div>
+                        )}
                       </div>
                     </div>
-                  </div>
-                  {startingUserId === u.id ? (
-                    <Loader2 className="w-4 h-4 animate-spin text-blue-600 shrink-0" />
-                  ) : (
-                    <MessageSquarePlus className="w-4 h-4 text-slate-400 shrink-0" />
-                  )}
-                </button>
-              ))
+                    {startingUserId === u.id ? (
+                      <Loader2 className="w-4 h-4 animate-spin text-blue-600 shrink-0" />
+                    ) : (
+                      <MessageSquarePlus className="w-4 h-4 text-slate-400 shrink-0" />
+                    )}
+                  </button>
+                );
+              })
             )}
           </div>
         </div>

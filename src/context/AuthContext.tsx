@@ -55,12 +55,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const data = await authApi.session();
       if (data.authenticated && data.user) {
-        setUser(data.user);
-        if (data.user.themePreference === 'dark' || data.user.themePreference === 'light') {
-          setTheme(data.user.themePreference);
-        }
+        applyAuthenticatedUser(data.user, data.token || null);
       } else {
         setUser(null);
+        setToken(null);
+        setInMemoryAuthToken(null);
       }
     } catch {
       setUser(null);
@@ -69,7 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       setIsLoading(false);
     }
-  }, [setTheme]);
+  }, [applyAuthenticatedUser]);
 
   useEffect(() => {
     refreshMe();

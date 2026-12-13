@@ -2,6 +2,7 @@ import { Bell, Check, CheckCheck, MessageSquare } from 'lucide-react';
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Avatar } from '../components/Avatar';
+import { BrandMark } from '../components/BrandMark';
 import { useChat } from '../context/ChatContext';
 import { WorkspaceLayout } from '../layouts/WorkspaceLayout';
 import { formatConversationTime } from '../utils/formatters';
@@ -31,6 +32,9 @@ export default function NotificationsPage() {
 
   return (
     <WorkspaceLayout>
+      <div className="md:hidden h-14 px-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] flex items-center justify-between shrink-0">
+        <BrandMark size="sm" />
+      </div>
       <div className="flex-1 overflow-y-auto p-6 sm:p-10 pb-20 md:pb-10 bg-slate-50/60 dark:bg-[#0B1120]">
         <div className="max-w-3xl mx-auto space-y-6">
           <header className="flex flex-wrap items-center justify-between gap-4">

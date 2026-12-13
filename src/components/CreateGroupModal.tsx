@@ -1,5 +1,6 @@
 import { AlertCircle, Check, Loader2, Search, Upload, X } from 'lucide-react';
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useChat } from '../context/ChatContext';
 import { useDebounce } from '../hooks/useDebounce';
 import { extractApiError, groupsApi, uploadsApi, usersApi } from '../services/api';
 import type { GroupDetail, PublicUser } from '../types/chat';
@@ -12,6 +13,7 @@ interface CreateGroupModalProps {
 }
 
 export function CreateGroupModal({ isOpen, onClose, onCreated }: CreateGroupModalProps) {
+  const { onlineUserIds } = useChat();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [image, setImage] = useState('');
@@ -25,7 +27,10 @@ export function CreateGroupModal({ isOpen, onClose, onCreated }: CreateGroupModa
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      setSearch('');
+      return;
+    }
     let active = true;
     setLoadingUsers(true);
     usersApi
@@ -219,7 +224,13 @@ export function CreateGroupModal({ isOpen, onClose, onCreated }: CreateGroupModa
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <Avatar name={u.name} src={u.avatar} size="xs" />
+                        <Avatar
+                          name={u.name}
+                          src={u.avatar}
+                          size="xs"
+                          isOnline={onlineUserIds.has(u.id) || u.isOnline}
+                          showPresence={true}
+                        />
                         <div className="min-w-0">
                           <div className="text-sm font-medium truncate">{u.name}</div>
                           <div className="text-xs text-slate-500 truncate">@{u.username}</div>
